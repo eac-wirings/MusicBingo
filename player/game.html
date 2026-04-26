@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Music Bingo</title>
+  <link rel="stylesheet" href="css/player.css">
+</head>
+<body>
+  <!-- Rotate prompt for portrait -->
+  <div id="rotate-prompt" class="rotate-prompt">
+    <div class="rotate-content">
+      <div class="rotate-icon">&#128257;</div>
+      <h2>Rotate Your Phone</h2>
+      <p>Turn to landscape for the best experience!</p>
+    </div>
+  </div>
+
+  <div id="game-screen" class="game-screen">
+    <header class="game-header">
+      <span id="player-name-display" class="player-name"></span>
+      <span id="game-status" class="game-status">Waiting...</span>
+      <span id="connection-dot" class="connection-dot disconnected"></span>
+    </header>
+
+    <div id="bingo-card" class="bingo-card"></div>
+
+    <div id="win-overlay" class="win-overlay" style="display:none">
+      <div class="win-content">
+        <h1>BINGO!</h1>
+        <p id="win-message"></p>
+      </div>
+    </div>
+
+    <div id="waiting-overlay" class="waiting-overlay" style="display:none">
+      <div class="waiting-content">
+        <div class="waiting-notes">
+          <span class="note n1">&#9835;</span>
+          <span class="note n2">&#9833;</span>
+          <span class="note n3">&#9839;</span>
+          <span class="note n4">&#9835;</span>
+        </div>
+        <h2 class="waiting-title">Setting up next game...</h2>
+        <p class="waiting-subtitle">Hang tight!</p>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/ws-client.js"></script>
+  <script src="js/card.js"></script>
+</body>
+</html>

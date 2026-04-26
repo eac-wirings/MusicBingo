@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <title>Music Bingo - Host</title>
+  <link rel="stylesheet" href="css/host.css">
+</head>
+<body>
+  <div id="screen-loading" class="screen active">
+    <h1>Music Bingo</h1>
+    <p class="subtitle">Host Control</p>
+    <div class="loading-spinner"></div>
+    <p id="loading-msg" class="loading-msg">Connecting to laptop...</p>
+  </div>
+
+  <div id="screen-setup" class="screen">
+    <h1>Music Bingo</h1>
+    <p id="library-name" class="subtitle"></p>
+
+    <section class="setup-section">
+      <h2>Pick a Category</h2>
+      <div id="category-list" class="category-list"></div>
+    </section>
+
+    <section id="config-section" class="setup-section" style="display:none">
+      <h2>Game Settings</h2>
+
+      <div class="setting-group">
+        <label>Win Pattern</label>
+        <div id="pattern-btns" class="btn-row"></div>
+      </div>
+
+      <div class="setting-group toggle-row">
+        <label for="auto-advance">Auto-Advance Songs</label>
+        <input type="checkbox" id="auto-advance" checked>
+      </div>
+
+      <div class="setting-group toggle-row">
+        <label for="random-drink">Random Drink Break</label>
+        <input type="checkbox" id="random-drink" checked>
+      </div>
+
+      <div id="song-count" class="song-count"></div>
+
+      <button id="btn-start-game" class="btn btn-primary btn-large">Start Game</button>
+    </section>
+  </div>
+
+  <div id="screen-game" class="screen">
+    <header class="game-header">
+      <span id="game-id" class="game-id"></span>
+      <span id="game-status" class="game-status"></span>
+    </header>
+
+    <!-- Lobby: show QR for players -->
+    <div id="game-lobby" class="game-section" style="display:none">
+      <h2>Scan to Join!</h2>
+      <img id="player-qr" class="player-qr" src="" alt="QR Code" style="display:none">
+      <p id="player-url" class="player-url"></p>
+      <p id="player-count" class="player-count">0 players</p>
+      <button id="btn-start-playing" class="btn btn-primary btn-large" style="display:none">Start Playing!</button>
+    </div>
+
+    <!-- Playing / Revealing -->
+    <div id="game-playing" class="game-section" style="display:none">
+      <div id="now-playing-info" class="now-playing-info">
+        <p class="np-label">Now Playing...</p>
+        <p id="song-progress" class="song-progress"></p>
+      </div>
+      <div id="revealed-song" class="revealed-song" style="display:none">
+        <p id="revealed-title" class="revealed-title"></p>
+        <p id="revealed-artist" class="revealed-artist"></p>
+      </div>
+      <div class="control-btns">
+        <button id="btn-reveal" class="btn btn-accent">Reveal Song</button>
+        <button id="btn-next" class="btn btn-primary">Next Song</button>
+      </div>
+      <div id="players-ingame" class="players-ingame"></div>
+    </div>
+
+    <!-- Pending Win -->
+    <div id="game-pending" class="game-section" style="display:none">
+      <h2 class="pending-title">BINGO Called!</h2>
+      <p id="pending-player" class="pending-player"></p>
+      <div class="control-btns">
+        <button id="btn-confirm" class="btn btn-primary btn-large">Confirm Win</button>
+        <button id="btn-deny" class="btn btn-danger">Deny</button>
+      </div>
+    </div>
+
+    <!-- Drink Break -->
+    <div id="game-drink" class="game-section" style="display:none">
+      <h2 class="drink-title">DRINK BREAK!</h2>
+      <p id="drink-player" class="drink-player"></p>
+      <p id="drink-action" class="drink-action"></p>
+      <button id="btn-resume-game" class="btn btn-primary btn-large">Resume Game</button>
+    </div>
+
+    <!-- Game Over -->
+    <div id="game-over" class="game-section" style="display:none">
+      <h2 class="winner-title">BINGO!</h2>
+      <p id="winner-name" class="winner-name"></p>
+      <div class="control-btns">
+        <button id="btn-new-round" class="btn btn-primary">New Round</button>
+        <button id="btn-end-game" class="btn btn-danger">End Game</button>
+      </div>
+    </div>
+
+    <!-- Exit / End -->
+    <div class="game-footer">
+      <button id="btn-exit" class="btn btn-small btn-danger">Exit Game</button>
+    </div>
+  </div>
+
+  <script src="js/host.js"></script>
+</body>
+</html>

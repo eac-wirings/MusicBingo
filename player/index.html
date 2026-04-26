@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Music Bingo - Join</title>
+  <link rel="stylesheet" href="css/player.css">
+</head>
+<body>
+  <div class="join-screen">
+    <h1>Music Bingo</h1>
+    <p class="tagline">Join the game!</p>
+
+    <form id="join-form">
+      <input
+        type="text"
+        id="player-name"
+        placeholder="Enter your name"
+        maxlength="20"
+        autocomplete="off"
+        required
+      >
+      <div id="avatar-picker" class="avatar-picker" style="display:none">
+        <p class="avatar-label">Pick your avatar:</p>
+        <div id="avatar-grid" class="avatar-grid"></div>
+      </div>
+      <input type="hidden" id="selected-avatar" value="">
+      <button type="submit" id="join-btn">Join Game</button>
+    </form>
+
+    <p id="error-msg" class="error" style="display:none"></p>
+    <p id="status-msg" class="status"></p>
+  </div>
+
+  <script src="js/join.js"></script>
+</body>
+</html>

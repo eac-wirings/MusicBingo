@@ -1,0 +1,1443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <title>Music Bingo - TV Display</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0d0d1a;
+      color: #e0e0e0;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .screen { display: none; width: 100%; height: 100vh; align-items: center; justify-content: center; flex-direction: column; position: relative; z-index: 2; }
+    .screen.active { display: flex; }
+
+    /* Party background canvas */
+    #party-bg {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* Animated gradient overlay behind lobby/waiting */
+    .party-gradient {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      z-index: 1;
+      pointer-events: none;
+      background: linear-gradient(135deg,
+        rgba(245, 166, 35, 0.08) 0%,
+        rgba(59, 130, 246, 0.08) 25%,
+        rgba(168, 85, 247, 0.08) 50%,
+        rgba(236, 72, 153, 0.08) 75%,
+        rgba(74, 222, 128, 0.08) 100%
+      );
+      background-size: 400% 400%;
+      animation: gradientShift 8s ease-in-out infinite;
+      opacity: 0;
+      transition: opacity 0.8s;
+    }
+
+    .party-gradient.active {
+      opacity: 1;
+    }
+
+    @keyframes gradientShift {
+      0% { background-position: 0% 50%; }
+      25% { background-position: 100% 0%; }
+      50% { background-position: 100% 100%; }
+      75% { background-position: 0% 100%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    /* Lobby */
+    .lobby-title {
+      font-size: 5rem;
+      color: #f5a623;
+      margin-bottom: 20px;
+      font-weight: 800;
+    }
+
+    .lobby-subtitle {
+      font-size: 1.8rem;
+      color: #888;
+      margin-bottom: 40px;
+    }
+
+    #lobby-qr {
+      width: 350px;
+      height: 350px;
+      border-radius: 16px;
+      margin-bottom: 24px;
+    }
+
+    .lobby-url {
+      font-family: monospace;
+      font-size: 2rem;
+      color: #f5a623;
+      margin-bottom: 16px;
+    }
+
+    .lobby-players {
+      font-size: 2rem;
+      color: #4ade80;
+      margin-top: 16px;
+    }
+
+    /* Playing */
+    .playing-song-count {
+      font-size: 1.5rem;
+      color: #666;
+      position: absolute;
+      top: 30px;
+      right: 40px;
+    }
+
+    .playing-category {
+      font-size: 1.2rem;
+      color: #555;
+      position: absolute;
+      top: 30px;
+      left: 40px;
+    }
+
+    .playing-listening {
+      font-size: 2rem;
+      color: #888;
+      animation: pulse 2s ease-in-out infinite;
+      margin-bottom: 40px;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 0.4; }
+      50% { opacity: 1; }
+    }
+
+    .progressive-reveal {
+      text-align: center;
+      width: 90%;
+      max-width: 1200px;
+    }
+
+    .reveal-label {
+      font-size: 1.6rem;
+      color: #666;
+      text-transform: uppercase;
+      letter-spacing: 4px;
+      margin-bottom: 8px;
+    }
+
+    .reveal-letters {
+      font-family: 'Courier New', Courier, monospace;
+      font-size: 3rem;
+      font-weight: 700;
+      min-height: 4.5rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0;
+      margin-bottom: 40px;
+    }
+
+    .letter-slot {
+      display: inline-block;
+      width: 1.8rem;
+      text-align: center;
+      transition: color 0.3s, text-shadow 0.3s;
+    }
+
+    .letter-slot.blank {
+      color: transparent;
+    }
+
+    .letter-slot.underscore {
+      border-bottom: 3px solid #555;
+      color: transparent;
+    }
+
+    .letter-slot.revealed-letter {
+      color: #f5a623;
+      text-shadow: 0 0 10px rgba(245, 166, 35, 0.4);
+      animation: letterPop 0.3s ease-out;
+    }
+
+    .letter-slot.space {
+      width: 1.8rem;
+      border: none;
+    }
+
+    .letter-slot.punctuation {
+      border: none;
+    }
+
+    .reveal-letters.artist-letters .letter-slot.revealed-letter {
+      color: #f5a623;
+    }
+
+    .reveal-letters.title-letters .letter-slot.revealed-letter {
+      color: #fff;
+      text-shadow: 0 0 12px rgba(255, 255, 255, 0.3);
+    }
+
+    @keyframes letterPop {
+      0% { transform: scale(0.5); opacity: 0; }
+      60% { transform: scale(1.2); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    /* Reveal */
+    .reveal-title {
+      font-size: 5rem;
+      color: #fff;
+      font-weight: 800;
+      animation: slideIn 0.3s ease-out;
+    }
+
+    .reveal-artist {
+      font-size: 3rem;
+      color: #f5a623;
+      font-weight: 700;
+      margin-top: 8px;
+      animation: slideIn 0.3s ease-out 0.1s both;
+    }
+
+    .reveal-stat {
+      font-size: 1.4rem;
+      color: #4ade80;
+      margin-top: 24px;
+      opacity: 0;
+      animation: fadeInOut 4s ease-in-out 0.5s both;
+    }
+
+    @keyframes slideIn {
+      0% { transform: translateY(20px); opacity: 0; }
+      100% { transform: translateY(0); opacity: 1; }
+    }
+
+    @keyframes fadeInOut {
+      0% { opacity: 0; }
+      15% { opacity: 1; }
+      75% { opacity: 1; }
+      100% { opacity: 0; }
+    }
+
+    /* Pending Verification */
+    .pending-title {
+      font-size: 4rem;
+      color: #f5a623;
+      font-weight: 800;
+      animation: pendingPulse 1.5s ease-in-out infinite;
+    }
+
+    .pending-player {
+      font-size: 2.5rem;
+      color: #fff;
+      margin-top: 12px;
+    }
+
+    .pending-subtitle {
+      font-size: 1.5rem;
+      color: #888;
+      margin-top: 20px;
+    }
+
+    @keyframes pendingPulse {
+      0%, 100% { transform: scale(1); text-shadow: 0 0 20px rgba(245, 166, 35, 0.3); }
+      50% { transform: scale(1.05); text-shadow: 0 0 40px rgba(245, 166, 35, 0.6); }
+    }
+
+    /* Game Over */
+    .gameover-title {
+      font-size: 6rem;
+      color: #f5a623;
+      font-weight: 800;
+      text-shadow: 0 0 40px rgba(245, 166, 35, 0.5);
+      animation: winPop 0.6s ease-out;
+    }
+
+    .gameover-winner {
+      font-size: 3rem;
+      color: #fff;
+      margin-top: 12px;
+    }
+
+    @keyframes winPop {
+      0% { transform: scale(0.3); opacity: 0; }
+      60% { transform: scale(1.15); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    /* Social Feed — fixed to bottom of screen, full width */
+    .social-feed {
+      position: fixed;
+      bottom: 30px;
+      left: 40px;
+      right: 40px;
+      max-height: 350px;
+      display: flex;
+      flex-direction: column-reverse;
+      gap: 10px;
+      pointer-events: none;
+      z-index: 100;
+    }
+
+    .feed-item {
+      padding: 14px 24px;
+      background: rgba(22, 33, 62, 0.9);
+      border-radius: 14px;
+      font-size: 1.8rem;
+      color: #e0e0e0;
+      border-left: 5px solid #3b82f6;
+      animation: feedSlideIn 0.4s ease-out;
+      backdrop-filter: blur(6px);
+      font-weight: 600;
+    }
+
+    .feed-item.join { border-left-color: #4ade80; color: #4ade80; }
+    .feed-item.mark { border-left-color: #f5a623; color: #f5a623; }
+    .feed-item.reveal { border-left-color: #a855f7; color: #e0e0e0; }
+    .feed-item.bingo { border-left-color: #ef4444; font-weight: 800; color: #fff; font-size: 2.2rem; background: rgba(239, 68, 68, 0.2); }
+    .feed-item.wrong { border-left-color: #ef4444; color: #f87171; font-size: 2rem; background: rgba(239, 68, 68, 0.15); }
+
+    @keyframes feedSlideIn {
+      0% { transform: translateX(60px) scale(0.9); opacity: 0; }
+      100% { transform: translateX(0) scale(1); opacity: 1; }
+    }
+
+    /* Wrong answer big overlay */
+    .wrong-answer-overlay {
+      position: fixed;
+      top: 35%;
+      left: 0;
+      width: 100%;
+      text-align: center;
+      pointer-events: none;
+      z-index: 160;
+      display: none;
+    }
+
+    .wrong-answer-overlay.active {
+      display: block;
+    }
+
+    .wrong-answer-text {
+      display: inline-block;
+      font-size: 3.5rem;
+      font-weight: 800;
+      color: #f87171;
+      text-shadow: 0 0 30px rgba(248, 113, 113, 0.5);
+      padding: 20px 50px;
+      background: rgba(13, 13, 26, 0.9);
+      border: 3px solid #ef4444;
+      border-radius: 20px;
+      animation: wrongPop 0.4s ease-out;
+    }
+
+    @keyframes wrongPop {
+      0% { transform: scale(0.3) rotate(-5deg); opacity: 0; }
+      60% { transform: scale(1.1) rotate(2deg); }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+
+    .feed-item.fading {
+      animation: feedFadeOut 0.5s ease-in forwards;
+    }
+
+    @keyframes feedFadeOut {
+      0% { opacity: 1; }
+      100% { opacity: 0; transform: translateY(10px); }
+    }
+
+    /* Near-Miss Alert */
+    .near-miss-overlay {
+      position: fixed;
+      bottom: 60px;
+      left: 0;
+      width: 100%;
+      text-align: center;
+      pointer-events: none;
+      z-index: 150;
+      display: none;
+    }
+
+    .near-miss-overlay.active {
+      display: block;
+    }
+
+    .near-miss-text {
+      display: inline-block;
+      font-size: 2.5rem;
+      font-weight: 800;
+      color: #ef4444;
+      text-shadow: 0 0 30px rgba(239, 68, 68, 0.5);
+      padding: 16px 40px;
+      background: rgba(13, 13, 26, 0.9);
+      border: 2px solid #ef4444;
+      border-radius: 16px;
+      animation: nearMissPulse 1.2s ease-in-out infinite;
+    }
+
+    @keyframes nearMissPulse {
+      0%, 100% { transform: scale(1); border-color: #ef4444; }
+      50% { transform: scale(1.03); border-color: #f87171; }
+    }
+
+    /* Hint Display */
+    .hint-overlay {
+      position: fixed;
+      top: 80px;
+      left: 0;
+      width: 100%;
+      text-align: center;
+      pointer-events: none;
+      z-index: 90;
+      display: none;
+    }
+
+    .hint-overlay.active {
+      display: block;
+    }
+
+    .hint-text {
+      display: inline-block;
+      font-size: 1.5rem;
+      color: #888;
+      background: rgba(13, 13, 26, 0.8);
+      padding: 8px 24px;
+      border-radius: 8px;
+      animation: hintFadeIn 0.5s ease-out;
+    }
+
+    @keyframes hintFadeIn {
+      0% { opacity: 0; transform: translateY(-10px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Artwork at reveal */
+    .reveal-artwork {
+      width: 200px;
+      height: 200px;
+      border-radius: 12px;
+      margin-bottom: 20px;
+      object-fit: cover;
+      animation: slideIn 0.3s ease-out;
+      display: none;
+    }
+
+    /* Streak announcement */
+    .streak-overlay {
+      position: fixed;
+      top: 40%;
+      left: 0;
+      width: 100%;
+      text-align: center;
+      pointer-events: none;
+      z-index: 140;
+      display: none;
+    }
+
+    .streak-overlay.active {
+      display: block;
+    }
+
+    .streak-text {
+      display: inline-block;
+      font-size: 2rem;
+      font-weight: 700;
+      color: #f5a623;
+      padding: 12px 32px;
+      background: rgba(13, 13, 26, 0.9);
+      border-radius: 12px;
+      animation: streakPop 0.4s ease-out;
+    }
+
+    @keyframes streakPop {
+      0% { transform: scale(0.5); opacity: 0; }
+      70% { transform: scale(1.1); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    /* Leaderboard */
+    .leaderboard {
+      position: fixed;
+      top: 20px;
+      left: 30px;
+      width: 320px;
+      max-height: 400px;
+      background: rgba(22, 33, 62, 0.9);
+      border-radius: 12px;
+      padding: 16px;
+      z-index: 80;
+      display: none;
+      backdrop-filter: blur(4px);
+    }
+
+    .leaderboard.active { display: block; }
+
+    .leaderboard-title {
+      font-size: 1.2rem;
+      color: #f5a623;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    .leaderboard-entry {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      font-size: 1rem;
+    }
+
+    .leaderboard-rank {
+      width: 24px;
+      text-align: center;
+      font-weight: 700;
+      color: #888;
+    }
+
+    .leaderboard-rank.gold { color: #f5a623; }
+    .leaderboard-rank.silver { color: #c0c0c0; }
+    .leaderboard-rank.bronze { color: #cd7f32; }
+
+    .leaderboard-avatar { font-size: 1.3rem; }
+
+    .leaderboard-name {
+      flex: 1;
+      color: #e0e0e0;
+    }
+
+    .leaderboard-score {
+      font-weight: 700;
+      color: #4ade80;
+    }
+
+    /* Hall of Fame */
+    .hall-of-fame {
+      margin-top: 24px;
+      text-align: center;
+    }
+
+    .hof-title {
+      font-size: 1.5rem;
+      color: #f5a623;
+      margin-bottom: 12px;
+    }
+
+    .hof-entries {
+      display: flex;
+      gap: 20px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .hof-entry {
+      background: rgba(22, 33, 62, 0.8);
+      border-radius: 10px;
+      padding: 12px 20px;
+      text-align: center;
+      min-width: 140px;
+    }
+
+    .hof-avatar { font-size: 2rem; }
+    .hof-name { font-size: 1rem; color: #fff; margin-top: 4px; }
+    .hof-detail { font-size: 0.8rem; color: #888; margin-top: 2px; }
+
+    /* Visual Themes */
+    body.theme-pub_night { background: #1a0f0a; }
+    body.theme-pub_night .lobby-title,
+    body.theme-pub_night .gameover-title,
+    body.theme-pub_night .pending-title { color: #d4a044; }
+
+    body.theme-retro_arcade { background: #0a0a1e; }
+    body.theme-retro_arcade .lobby-title,
+    body.theme-retro_arcade .gameover-title { color: #00ff88; text-shadow: 0 0 20px rgba(0, 255, 136, 0.5); }
+    body.theme-retro_arcade .reveal-title { color: #00ff88; }
+    body.theme-retro_arcade .reveal-artist { color: #ff00ff; }
+
+    body.theme-clean_modern { background: #f0f0f0; color: #333; }
+    body.theme-clean_modern .lobby-title { color: #2563eb; }
+    body.theme-clean_modern .reveal-artist { color: #2563eb; }
+    body.theme-clean_modern .reveal-title { color: #111; }
+    body.theme-clean_modern .gameover-title { color: #2563eb; }
+    body.theme-clean_modern .feed-item { background: rgba(255,255,255,0.9); color: #333; }
+
+    body.theme-holiday { background: #0a1a0a; }
+    body.theme-holiday .lobby-title { color: #ef4444; }
+    body.theme-holiday .gameover-title { color: #ef4444; text-shadow: 0 0 30px rgba(239, 68, 68, 0.5); }
+    body.theme-holiday .reveal-artist { color: #22c55e; }
+
+    body.theme-neon_night { background: #050510; }
+    body.theme-neon_night .lobby-title { color: #ff00ff; text-shadow: 0 0 30px rgba(255, 0, 255, 0.5); }
+    body.theme-neon_night .reveal-title { color: #00ffff; text-shadow: 0 0 20px rgba(0, 255, 255, 0.4); }
+    body.theme-neon_night .reveal-artist { color: #ff00ff; }
+    body.theme-neon_night .gameover-title { color: #ff00ff; text-shadow: 0 0 40px rgba(255, 0, 255, 0.6); }
+
+    /* Waiting Screen */
+    .waiting-notes-tv {
+      font-size: 5rem;
+      display: flex;
+      gap: 30px;
+      justify-content: center;
+      margin-bottom: 40px;
+    }
+
+    .tv-note {
+      display: inline-block;
+      animation: tvNoteBounce 2s ease-in-out infinite;
+    }
+
+    .tv-note.tn1 { color: #f5a623; animation-delay: 0s; }
+    .tv-note.tn2 { color: #3b82f6; animation-delay: 0.25s; }
+    .tv-note.tn3 { color: #4ade80; animation-delay: 0.5s; }
+    .tv-note.tn4 { color: #a855f7; animation-delay: 0.75s; }
+    .tv-note.tn5 { color: #ec4899; animation-delay: 1.0s; }
+
+    @keyframes tvNoteBounce {
+      0%, 100% { transform: translateY(0) rotate(0deg) scale(1); opacity: 0.4; }
+      50% { transform: translateY(-40px) rotate(15deg) scale(1.4); opacity: 1; }
+    }
+
+    .waiting-tv-title {
+      font-size: 3.5rem;
+      color: #f5a623;
+      font-weight: 800;
+      animation: waitPulse 2.5s ease-in-out infinite;
+    }
+
+    .waiting-tv-sub {
+      font-size: 1.8rem;
+      color: #888;
+      margin-top: 12px;
+    }
+
+    @keyframes waitPulse {
+      0%, 100% { opacity: 0.7; }
+      50% { opacity: 1; }
+    }
+
+    /* Confetti Canvas */
+    #confetti-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 200;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="party-bg"></canvas>
+  <div id="party-gradient" class="party-gradient"></div>
+
+  <div id="screen-lobby" class="screen active">
+    <div class="lobby-title">Music Bingo</div>
+    <div class="lobby-subtitle">Scan to Join!</div>
+    <img id="lobby-qr" src="" alt="QR Code" style="display:none">
+    <div id="lobby-url" class="lobby-url"></div>
+    <div id="lobby-players" class="lobby-players">0 players</div>
+    <div id="hall-of-fame" class="hall-of-fame" style="display:none">
+      <div class="hof-title">Hall of Fame</div>
+      <div id="hof-entries" class="hof-entries"></div>
+    </div>
+  </div>
+
+  <div id="screen-playing" class="screen">
+    <div id="playing-category" class="playing-category"></div>
+    <div id="playing-song-count" class="playing-song-count"></div>
+    <div class="playing-listening">&#9835; Now Playing... &#9835;</div>
+    <div class="progressive-reveal">
+      <div class="reveal-label">Song</div>
+      <div id="title-letters" class="reveal-letters title-letters"></div>
+      <div class="reveal-label">Artist</div>
+      <div id="artist-letters" class="reveal-letters artist-letters"></div>
+    </div>
+  </div>
+
+  <div id="screen-reveal" class="screen">
+    <div id="playing-song-count2" class="playing-song-count"></div>
+    <img id="reveal-artwork" class="reveal-artwork" alt="">
+    <div id="reveal-title" class="reveal-title"></div>
+    <div id="reveal-artist" class="reveal-artist"></div>
+    <div id="reveal-stat" class="reveal-stat"></div>
+  </div>
+
+  <!-- Near-miss overlay -->
+  <div id="near-miss-overlay" class="near-miss-overlay">
+    <div id="near-miss-text" class="near-miss-text"></div>
+  </div>
+
+  <!-- Hint overlay -->
+  <div id="hint-overlay" class="hint-overlay">
+    <div id="hint-text" class="hint-text"></div>
+  </div>
+
+  <!-- Streak overlay -->
+  <div id="streak-overlay" class="streak-overlay">
+    <div id="streak-text" class="streak-text"></div>
+  </div>
+
+  <div id="screen-pending" class="screen">
+    <div class="pending-title">BINGO?!</div>
+    <div id="pending-player" class="pending-player"></div>
+    <div class="pending-subtitle">Waiting for host to verify...</div>
+  </div>
+
+  <div id="screen-gameover" class="screen">
+    <div class="gameover-title">BINGO!</div>
+    <div id="gameover-winner" class="gameover-winner"></div>
+  </div>
+
+  <div id="screen-waiting" class="screen">
+    <div class="waiting-notes-tv">
+      <span class="tv-note tn1">&#9835;</span>
+      <span class="tv-note tn2">&#9833;</span>
+      <span class="tv-note tn3">&#9839;</span>
+      <span class="tv-note tn4">&#9835;</span>
+      <span class="tv-note tn5">&#9833;</span>
+    </div>
+    <div class="waiting-tv-title">Setting up next game...</div>
+    <div class="waiting-tv-sub">Hang tight!</div>
+  </div>
+
+  <!-- Leaderboard overlay -->
+  <div id="leaderboard" class="leaderboard">
+    <div class="leaderboard-title">Leaderboard</div>
+    <div id="leaderboard-entries"></div>
+  </div>
+
+  <!-- Wrong answer overlay -->
+  <div id="wrong-answer-overlay" class="wrong-answer-overlay">
+    <div id="wrong-answer-text" class="wrong-answer-text"></div>
+  </div>
+
+  <!-- Social Feed overlay (always visible during gameplay) -->
+  <div id="social-feed" class="social-feed"></div>
+
+  <!-- Confetti canvas -->
+  <canvas id="confetti-canvas"></canvas>
+
+  <script>
+    let lobbyShown = false
+
+    const screens = {
+      lobby: document.getElementById('screen-lobby'),
+      playing: document.getElementById('screen-playing'),
+      reveal: document.getElementById('screen-reveal'),
+      pending: document.getElementById('screen-pending'),
+      gameover: document.getElementById('screen-gameover'),
+      waiting: document.getElementById('screen-waiting'),
+    }
+
+    const partyGradient = document.getElementById('party-gradient')
+    const partyScreens = new Set(['lobby', 'waiting'])
+
+    function showScreen(name) {
+      for (const [key, el] of Object.entries(screens)) {
+        el.classList.toggle('active', key === name)
+      }
+      // Toggle party background for lobby/waiting
+      const showParty = partyScreens.has(name)
+      partyGradient.classList.toggle('active', showParty)
+      setPartyActive(showParty)
+    }
+
+    // ---- Social Feed ----
+    const feedEl = document.getElementById('social-feed')
+    const MAX_FEED_ITEMS = 8
+    const FEED_LIFETIME = 10000 // 10 seconds
+
+    function addFeedItem(text, category) {
+      const item = document.createElement('div')
+      item.className = `feed-item ${category || ''}`
+      item.textContent = text
+      feedEl.prepend(item)
+
+      // Remove excess items
+      while (feedEl.children.length > MAX_FEED_ITEMS) {
+        feedEl.lastChild.remove()
+      }
+
+      // Auto-fade after lifetime
+      setTimeout(() => {
+        item.classList.add('fading')
+        setTimeout(() => item.remove(), 500)
+      }, FEED_LIFETIME)
+    }
+
+    function categorizeFeed(text) {
+      if (text.includes('joined')) return 'join'
+      if (text.includes('guessed wrong') || text.includes('lost a mark')) return 'wrong'
+      if (text.includes('marked')) return 'mark'
+      if (text.includes('BINGO') || text.includes('wins')) return 'bingo'
+      if (text.includes('streak')) return 'mark'
+      if (text.includes('—')) return 'reveal'
+      return ''
+    }
+
+    // ---- Wrong Answer Display ----
+    const wrongOverlay = document.getElementById('wrong-answer-overlay')
+    const wrongText = document.getElementById('wrong-answer-text')
+    let wrongTimer = null
+
+    const WRONG_QUIPS = [
+      '🚫 NOPE!',
+      '😂 WRONG!',
+      '🙈 NOT EVEN CLOSE!',
+      '❌ TRY AGAIN!',
+      '🤣 NICE TRY!',
+      '💀 DENIED!',
+      '🎪 SWING & MISS!',
+      '🤦 OH NO!',
+    ]
+
+    function showWrongAnswer(playerName, playerAvatar) {
+      const quip = WRONG_QUIPS[Math.floor(Math.random() * WRONG_QUIPS.length)]
+      wrongText.textContent = `${playerAvatar} ${playerName} — ${quip}`
+      wrongOverlay.classList.add('active')
+      clearTimeout(wrongTimer)
+      wrongTimer = setTimeout(() => {
+        wrongOverlay.classList.remove('active')
+      }, 3000)
+    }
+
+    // ---- Confetti ----
+    const confettiCanvas = document.getElementById('confetti-canvas')
+    const confettiCtx = confettiCanvas.getContext('2d')
+    let confettiParticles = []
+    let confettiRunning = false
+
+    function resizeCanvas() {
+      confettiCanvas.width = window.innerWidth
+      confettiCanvas.height = window.innerHeight
+    }
+    window.addEventListener('resize', resizeCanvas)
+    resizeCanvas()
+
+    const CONFETTI_COLORS = ['#f5a623', '#3b82f6', '#4ade80', '#ef4444', '#a855f7', '#ec4899', '#facc15']
+
+    function launchConfetti() {
+      confettiParticles = []
+      for (let i = 0; i < 200; i++) {
+        confettiParticles.push({
+          x: Math.random() * confettiCanvas.width,
+          y: Math.random() * confettiCanvas.height - confettiCanvas.height,
+          w: Math.random() * 10 + 5,
+          h: Math.random() * 6 + 3,
+          color: CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)],
+          vx: (Math.random() - 0.5) * 4,
+          vy: Math.random() * 3 + 2,
+          rotation: Math.random() * 360,
+          rotationSpeed: (Math.random() - 0.5) * 10,
+          opacity: 1,
+        })
+      }
+      if (!confettiRunning) {
+        confettiRunning = true
+        animateConfetti()
+      }
+    }
+
+    function animateConfetti() {
+      confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height)
+
+      for (const p of confettiParticles) {
+        p.x += p.vx
+        p.y += p.vy
+        p.vy += 0.05 // gravity
+        p.rotation += p.rotationSpeed
+
+        // Fade out after passing 80% of screen height
+        if (p.y > confettiCanvas.height * 0.8) {
+          p.opacity = Math.max(0, p.opacity - 0.02)
+        }
+
+        confettiCtx.save()
+        confettiCtx.translate(p.x, p.y)
+        confettiCtx.rotate(p.rotation * Math.PI / 180)
+        confettiCtx.globalAlpha = p.opacity
+        confettiCtx.fillStyle = p.color
+        confettiCtx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h)
+        confettiCtx.restore()
+      }
+
+      // Remove dead particles
+      confettiParticles = confettiParticles.filter(p => p.opacity > 0 && p.y < confettiCanvas.height + 50)
+
+      if (confettiParticles.length > 0) {
+        requestAnimationFrame(animateConfetti)
+      } else {
+        confettiRunning = false
+        confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height)
+      }
+    }
+
+    // ---- WebSocket ----
+    const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
+    const wsUrl = `${protocol}//${location.host}?playerId=projection`
+
+    let ws = null
+    function connect() {
+      ws = new WebSocket(wsUrl)
+
+      ws.onopen = async () => {
+        console.log('Projection connected')
+        // Check if a game already exists
+        try {
+          const res = await fetch('/api/game')
+          if (res.ok) {
+            showScreen('lobby')
+            generateLobbyQR()
+            loadHallOfFame()
+          }
+        } catch {}
+      }
+
+      ws.onmessage = (event) => {
+        const msg = JSON.parse(event.data)
+        handleMessage(msg)
+      }
+
+      ws.onclose = () => {
+        console.log('Projection disconnected, reconnecting...')
+        setTimeout(connect, 2000)
+      }
+    }
+
+    function handleMessage(msg) {
+      switch (msg.type) {
+        case 'game_state':
+          handleGameState(msg.state)
+          break
+        case 'song_playing':
+          showScreen('playing')
+          document.getElementById('playing-song-count').textContent = `Song ${msg.songIndex + 1} of ${msg.totalSongs}`
+          hideNearMiss()
+          hideStreak()
+          // Hide artwork from previous reveal
+          document.getElementById('reveal-artwork').style.display = 'none'
+          // Start progressive letter reveal
+          if (msg.artist && msg.title) {
+            startProgressiveReveal(msg.artist, msg.title, msg.clipDurationMs || 30000)
+          }
+          break
+        case 'song_reveal':
+          clearProgressiveReveal()
+          showScreen('reveal')
+          document.getElementById('reveal-artist').textContent = msg.artist
+          document.getElementById('reveal-title').textContent = msg.title
+          document.getElementById('reveal-stat').textContent = ''
+          hideHint()
+          // Try to load artwork
+          loadArtwork(msg.songId)
+          break
+        case 'reveal_stat':
+          document.getElementById('reveal-stat').textContent =
+            `${msg.playersWithSong} of ${msg.playerCount} players had this song`
+          break
+        case 'feed_event':
+          addFeedItem(msg.event.text, categorizeFeed(msg.event.text))
+          break
+        case 'pending_win':
+          showScreen('pending')
+          document.getElementById('pending-player').textContent = msg.playerName
+          hideNearMiss()
+          break
+        case 'game_over':
+          showScreen('gameover')
+          document.getElementById('gameover-winner').textContent = `${msg.winnerName} wins!`
+          hideNearMiss()
+          launchConfetti()
+          break
+        case 'near_miss':
+          showNearMiss(msg.playerNames)
+          break
+        case 'streak':
+          if (msg.count >= 4) showStreak(msg.playerName, msg.count)
+          break
+        case 'hint':
+          showHint(msg.decade, msg.category)
+          break
+        case 'wrong_answer':
+          showWrongAnswer(msg.playerName, msg.playerAvatar)
+          break
+        case 'waiting':
+          showScreen('waiting')
+          hideLeaderboard()
+          hideNearMiss()
+          hideStreak()
+          hideHint()
+          // Reset so the persistent poll picks up the next game
+          lobbyShown = false
+          break
+      }
+    }
+
+    function handleGameState(state) {
+      if (!state || !state.status) return
+      // Update player count
+      const playerCount = state.players ? state.players.length : 0
+      document.getElementById('lobby-players').textContent = `${playerCount} player${playerCount !== 1 ? 's' : ''}`
+
+      // Apply theme
+      if (state.config && state.config.theme) {
+        applyTheme(state.config.theme)
+      }
+
+      // Update leaderboard
+      if (state.leaderboard && state.leaderboard.length > 0 && state.status !== 'lobby') {
+        updateLeaderboard(state.leaderboard)
+      } else {
+        hideLeaderboard()
+      }
+
+      switch (state.status) {
+        case 'lobby':
+          showScreen('lobby')
+          hideLeaderboard()
+          generateLobbyQR()
+          loadHallOfFame()
+          break
+        case 'playing':
+          showScreen('playing')
+          document.getElementById('playing-song-count').textContent = `Song ${state.currentSongIndex + 1} of ${state.playlist.length}`
+          break
+        case 'revealing':
+          if (state.currentSong) {
+            showScreen('reveal')
+            document.getElementById('reveal-artist').textContent = state.currentSong.artist
+            document.getElementById('reveal-title').textContent = state.currentSong.title
+            document.getElementById('playing-song-count2').textContent = `Song ${state.currentSongIndex + 1} of ${state.playlist.length}`
+          }
+          break
+        case 'pending_verification':
+          showScreen('pending')
+          break
+        case 'game_over':
+          showScreen('gameover')
+          if (state.winner) {
+            document.getElementById('gameover-winner').textContent = `${state.winner.avatar || ''} ${state.winner.name} wins!`
+          }
+          break
+      }
+    }
+
+    // Generate QR for lobby — use the server's LAN IP so phones can reach it
+    async function generateLobbyQR() {
+      // Use current page URL as fallback (works when projection is accessed via LAN IP)
+      let joinUrl = `${location.protocol}//${location.hostname}:${location.port || 3939}`
+      try {
+        const res = await fetch('/api/server-info')
+        if (res.ok) {
+          const info = await res.json()
+          joinUrl = info.url
+        }
+      } catch (err) {
+        console.warn('Could not fetch server-info, using location:', err)
+      }
+
+      document.getElementById('lobby-url').textContent = joinUrl
+
+      const img = document.getElementById('lobby-qr')
+      img.src = `https://api.qrserver.com/v1/create-qr-code/?size=350x350&data=${encodeURIComponent(joinUrl)}&bgcolor=0d0d1a&color=f5a623`
+      img.style.display = 'block'
+    }
+
+    // ---- Near-Miss ----
+    let nearMissTimer = null
+    function showNearMiss(playerNames) {
+      const el = document.getElementById('near-miss-overlay')
+      const textEl = document.getElementById('near-miss-text')
+      if (playerNames.length === 1) {
+        textEl.textContent = `${playerNames[0]} needs ONE MORE!`
+      } else {
+        textEl.textContent = `${playerNames.join(' & ')} each need ONE MORE!`
+      }
+      el.classList.add('active')
+      clearTimeout(nearMissTimer)
+      // Auto-hide after 8 seconds
+      nearMissTimer = setTimeout(hideNearMiss, 8000)
+    }
+
+    function hideNearMiss() {
+      document.getElementById('near-miss-overlay').classList.remove('active')
+      clearTimeout(nearMissTimer)
+    }
+
+    // ---- Hints ----
+    function showHint(decade, category) {
+      const parts = []
+      if (decade) parts.push(decade)
+      if (category) parts.push(category)
+      if (parts.length === 0) return
+
+      const el = document.getElementById('hint-overlay')
+      document.getElementById('hint-text').textContent = parts.join(' \u2022 ')
+      el.classList.add('active')
+    }
+
+    function hideHint() {
+      document.getElementById('hint-overlay').classList.remove('active')
+    }
+
+    // ---- Artwork ----
+    function loadArtwork(songId) {
+      const img = document.getElementById('reveal-artwork')
+      img.style.display = 'none'
+      const artUrl = `/api/artwork/${songId}`
+      const testImg = new Image()
+      testImg.onload = () => {
+        img.src = artUrl
+        img.style.display = 'block'
+      }
+      testImg.onerror = () => {
+        img.style.display = 'none'
+      }
+      testImg.src = artUrl
+    }
+
+    // ---- Streaks ----
+    let streakTimer = null
+    function showStreak(playerName, count) {
+      const el = document.getElementById('streak-overlay')
+      document.getElementById('streak-text').textContent = `${playerName} is on a ${count}-song streak!`
+      el.classList.add('active')
+      clearTimeout(streakTimer)
+      streakTimer = setTimeout(hideStreak, 4000)
+    }
+
+    function hideStreak() {
+      document.getElementById('streak-overlay').classList.remove('active')
+      clearTimeout(streakTimer)
+    }
+
+    // ---- Leaderboard ----
+    const leaderboardEl = document.getElementById('leaderboard')
+    const leaderboardEntries = document.getElementById('leaderboard-entries')
+
+    function updateLeaderboard(entries) {
+      if (!entries || entries.length === 0) {
+        leaderboardEl.classList.remove('active')
+        return
+      }
+      leaderboardEntries.innerHTML = ''
+      entries.slice(0, 8).forEach((entry, i) => {
+        const row = document.createElement('div')
+        row.className = 'leaderboard-entry'
+        const rankClass = i === 0 ? 'gold' : i === 1 ? 'silver' : i === 2 ? 'bronze' : ''
+        row.innerHTML = `
+          <span class="leaderboard-rank ${rankClass}">${i + 1}</span>
+          <span class="leaderboard-avatar">${entry.avatar || ''}</span>
+          <span class="leaderboard-name">${entry.name}</span>
+          <span class="leaderboard-score">${entry.score}</span>
+        `
+        leaderboardEntries.appendChild(row)
+      })
+      leaderboardEl.classList.add('active')
+    }
+
+    function hideLeaderboard() {
+      leaderboardEl.classList.remove('active')
+    }
+
+    // ---- Hall of Fame ----
+    async function loadHallOfFame() {
+      try {
+        const res = await fetch('/api/hall-of-fame')
+        if (!res.ok) return
+        const entries = await res.json()
+        if (entries.length === 0) return
+
+        const hofEl = document.getElementById('hall-of-fame')
+        const hofEntries = document.getElementById('hof-entries')
+        hofEntries.innerHTML = ''
+
+        entries.slice(0, 5).forEach(entry => {
+          const el = document.createElement('div')
+          el.className = 'hof-entry'
+          el.innerHTML = `
+            <div class="hof-avatar">${entry.avatar || '\u{1F3C6}'}</div>
+            <div class="hof-name">${entry.name}</div>
+            <div class="hof-detail">${entry.category} \u2022 Song #${entry.songNumber}</div>
+          `
+          hofEntries.appendChild(el)
+        })
+        hofEl.style.display = 'block'
+      } catch {}
+    }
+
+    // ---- Theme ----
+    let currentTheme = ''
+    function applyTheme(theme) {
+      if (theme === currentTheme) return
+      // Remove old theme class
+      document.body.className = ''
+      if (theme && theme !== 'default') {
+        document.body.classList.add(`theme-${theme}`)
+      }
+      currentTheme = theme
+    }
+
+    // ---- Progressive Letter Reveal ----
+    const artistLettersEl = document.getElementById('artist-letters')
+    const titleLettersEl = document.getElementById('title-letters')
+    let revealTimers = []
+    let currentRevealArtist = ''
+    let currentRevealTitle = ''
+
+    function clearRevealTimers() {
+      for (const t of revealTimers) clearTimeout(t)
+      revealTimers = []
+    }
+
+    function buildLetterSlots(container, text) {
+      container.innerHTML = ''
+      const slots = []
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i]
+        const span = document.createElement('span')
+        span.className = 'letter-slot blank'
+        span.textContent = ch
+        if (ch === ' ') {
+          span.className = 'letter-slot space'
+        } else if (!/[a-zA-Z0-9]/.test(ch)) {
+          span.className = 'letter-slot punctuation blank'
+        }
+        container.appendChild(span)
+        slots.push(span)
+      }
+      return slots
+    }
+
+    function showUnderscores(slots, text) {
+      for (let i = 0; i < slots.length; i++) {
+        const ch = text[i]
+        if (ch === ' ') continue
+        if (!/[a-zA-Z0-9]/.test(ch)) {
+          // Show punctuation immediately with underscores
+          slots[i].className = 'letter-slot punctuation revealed-letter'
+        } else {
+          slots[i].className = 'letter-slot underscore'
+        }
+      }
+    }
+
+    function scheduleLetterReveals(slots, text, startMs, endMs) {
+      // Collect indices of alphanumeric characters to reveal
+      const indices = []
+      for (let i = 0; i < text.length; i++) {
+        if (/[a-zA-Z0-9]/.test(text[i])) indices.push(i)
+      }
+      // Shuffle reveal order
+      for (let i = indices.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [indices[i], indices[j]] = [indices[j], indices[i]]
+      }
+      // Space reveals evenly between startMs and endMs
+      const totalDuration = endMs - startMs
+      if (indices.length === 0) return
+      const interval = totalDuration / indices.length
+
+      indices.forEach((idx, order) => {
+        const delay = startMs + order * interval
+        const timer = setTimeout(() => {
+          slots[idx].className = 'letter-slot revealed-letter'
+        }, delay)
+        revealTimers.push(timer)
+      })
+    }
+
+    function startProgressiveReveal(artist, title, clipDurationMs) {
+      clearRevealTimers()
+      currentRevealArtist = artist
+      currentRevealTitle = title
+
+      const artistSlots = buildLetterSlots(artistLettersEl, artist)
+      const titleSlots = buildLetterSlots(titleLettersEl, title)
+
+      // Show underscores at 5s
+      const t1 = setTimeout(() => {
+        showUnderscores(artistSlots, artist)
+        showUnderscores(titleSlots, title)
+      }, 5000)
+      revealTimers.push(t1)
+
+      // Fill letters from 5s until 2s before clip ends
+      const revealEndMs = Math.max(clipDurationMs - 2000, 8000)
+      const t2 = setTimeout(() => {
+        scheduleLetterReveals(artistSlots, artist, 0, revealEndMs - 5000)
+        scheduleLetterReveals(titleSlots, title, 0, revealEndMs - 5000)
+      }, 5000)
+      revealTimers.push(t2)
+    }
+
+    function clearProgressiveReveal() {
+      clearRevealTimers()
+      artistLettersEl.innerHTML = ''
+      titleLettersEl.innerHTML = ''
+    }
+
+    // ---- Party Background Animation ----
+    const partyCanvas = document.getElementById('party-bg')
+    const partyCtx = partyCanvas.getContext('2d')
+    let partyAnimId = null
+
+    function resizePartyCanvas() {
+      partyCanvas.width = window.innerWidth
+      partyCanvas.height = window.innerHeight
+    }
+    window.addEventListener('resize', resizePartyCanvas)
+    resizePartyCanvas()
+
+    const PARTY_COLORS = ['#f5a623', '#3b82f6', '#4ade80', '#a855f7', '#ec4899', '#ef4444', '#facc15', '#06b6d4']
+    const MUSIC_SYMBOLS = ['\u266B', '\u266A', '\u266C', '\u2669', '\u2605', '\u2726']
+
+    // Floating music notes
+    const partyNotes = []
+    for (let i = 0; i < 20; i++) {
+      partyNotes.push({
+        x: Math.random() * 2000,
+        y: Math.random() * 1200,
+        symbol: MUSIC_SYMBOLS[Math.floor(Math.random() * MUSIC_SYMBOLS.length)],
+        color: PARTY_COLORS[Math.floor(Math.random() * PARTY_COLORS.length)],
+        size: 20 + Math.random() * 40,
+        vx: (Math.random() - 0.5) * 0.6,
+        vy: -0.3 - Math.random() * 0.8,
+        rotation: Math.random() * Math.PI * 2,
+        rotationSpeed: (Math.random() - 0.5) * 0.02,
+        opacity: 0.15 + Math.random() * 0.25,
+        pulse: Math.random() * Math.PI * 2,
+      })
+    }
+
+    // Glowing orbs
+    const partyOrbs = []
+    for (let i = 0; i < 12; i++) {
+      partyOrbs.push({
+        x: Math.random() * 2000,
+        y: Math.random() * 1200,
+        radius: 60 + Math.random() * 120,
+        color: PARTY_COLORS[Math.floor(Math.random() * PARTY_COLORS.length)],
+        vx: (Math.random() - 0.5) * 0.4,
+        vy: (Math.random() - 0.5) * 0.4,
+        opacity: 0.04 + Math.random() * 0.06,
+        pulse: Math.random() * Math.PI * 2,
+        pulseSpeed: 0.005 + Math.random() * 0.01,
+      })
+    }
+
+    function animateParty() {
+      const W = partyCanvas.width
+      const H = partyCanvas.height
+      partyCtx.clearRect(0, 0, W, H)
+
+      // Draw glowing orbs
+      for (const orb of partyOrbs) {
+        orb.x += orb.vx
+        orb.y += orb.vy
+        orb.pulse += orb.pulseSpeed
+
+        // Wrap around edges
+        if (orb.x < -orb.radius) orb.x = W + orb.radius
+        if (orb.x > W + orb.radius) orb.x = -orb.radius
+        if (orb.y < -orb.radius) orb.y = H + orb.radius
+        if (orb.y > H + orb.radius) orb.y = -orb.radius
+
+        const currentOpacity = orb.opacity * (0.6 + 0.4 * Math.sin(orb.pulse))
+        const r = parseInt(orb.color.slice(1, 3), 16)
+        const g = parseInt(orb.color.slice(3, 5), 16)
+        const b = parseInt(orb.color.slice(5, 7), 16)
+        const grad = partyCtx.createRadialGradient(orb.x, orb.y, 0, orb.x, orb.y, orb.radius)
+        grad.addColorStop(0, `rgba(${r},${g},${b},${currentOpacity})`)
+        grad.addColorStop(1, `rgba(${r},${g},${b},0)`)
+        partyCtx.fillStyle = grad
+        partyCtx.beginPath()
+        partyCtx.arc(orb.x, orb.y, orb.radius, 0, Math.PI * 2)
+        partyCtx.fill()
+      }
+
+      // Draw floating music notes
+      for (const note of partyNotes) {
+        note.x += note.vx
+        note.y += note.vy
+        note.rotation += note.rotationSpeed
+        note.pulse += 0.015
+
+        // Wrap around
+        if (note.y < -60) { note.y = H + 60; note.x = Math.random() * W }
+        if (note.x < -60) note.x = W + 60
+        if (note.x > W + 60) note.x = -60
+
+        const currentOpacity = note.opacity * (0.5 + 0.5 * Math.sin(note.pulse))
+
+        partyCtx.save()
+        partyCtx.translate(note.x, note.y)
+        partyCtx.rotate(note.rotation)
+        partyCtx.globalAlpha = currentOpacity
+        partyCtx.font = `${note.size}px serif`
+        partyCtx.fillStyle = note.color
+        partyCtx.textAlign = 'center'
+        partyCtx.textBaseline = 'middle'
+        partyCtx.shadowColor = note.color
+        partyCtx.shadowBlur = 15
+        partyCtx.fillText(note.symbol, 0, 0)
+        partyCtx.restore()
+      }
+
+      partyAnimId = requestAnimationFrame(animateParty)
+    }
+
+    function setPartyActive(active) {
+      if (active && !partyAnimId) {
+        resizePartyCanvas()
+        animateParty()
+      } else if (!active && partyAnimId) {
+        cancelAnimationFrame(partyAnimId)
+        partyAnimId = null
+        partyCtx.clearRect(0, 0, partyCanvas.width, partyCanvas.height)
+      }
+    }
+
+    // Start party on initial waiting screen
+    setPartyActive(true)
+
+    connect()
+
+    // Poll until a game is created, then switch to lobby
+    async function checkForGame() {
+      if (lobbyShown) return
+      try {
+        const res = await fetch('/api/game')
+        if (res.ok) {
+          lobbyShown = true
+          showScreen('lobby')
+          generateLobbyQR()
+          loadHallOfFame()
+        }
+      } catch {}
+    }
+    // Generate QR and hall of fame on initial load
+    generateLobbyQR()
+    loadHallOfFame()
+    // Also poll for game state changes
+    checkForGame()
+    setInterval(checkForGame, 2000)
+  </script>
+</body>
+</html>

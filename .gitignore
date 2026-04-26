@@ -1,0 +1,19 @@
+node_modules/
+dist/
+dist-electron/
+dist-types/
+*.log
+.DS_Store
+Thumbs.db
+tsconfig.node.tsbuildinfo
+
+# Music files (large, user-specific)
+Music/
+music/
+*.mp3
+*.m4a
+*.flac
+*.wav
+
+# Local settings
+.claude/settings.local.json
